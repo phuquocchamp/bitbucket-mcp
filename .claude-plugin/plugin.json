@@ -1,0 +1,30 @@
+{
+  "name": "bitbucket-mcp",
+  "version": "0.1.0",
+  "description": "Bitbucket Data Center for Claude: one-call PR review bundles, merge readiness, CI status with Jenkins handoff, anchored comments, and human-confirmed approve/merge, through the bitbucket-mcp server and skill",
+  "author": {
+    "name": "phuquocchamp"
+  },
+  "homepage": "https://github.com/phuquocchamp/bitbucket-mcp",
+  "repository": "https://github.com/phuquocchamp/bitbucket-mcp",
+  "keywords": ["bitbucket", "pull-request", "code-review", "mcp", "data-center"],
+  "mcpServers": {
+    "bitbucket": {
+      "type": "stdio",
+      "command": "${CLAUDE_PLUGIN_ROOT}/launcher/bitbucket-mcp-launch",
+      "args": [],
+      "timeout": 3600000,
+      "env": {
+        "BITBUCKET_URL": "${BITBUCKET_URL}",
+        "BITBUCKET_TOKEN": "${BITBUCKET_TOKEN:-}",
+        "BITBUCKET_USERNAME": "${BITBUCKET_USERNAME:-}",
+        "BITBUCKET_PASSWORD": "${BITBUCKET_PASSWORD:-}",
+        "BITBUCKET_ALLOWED_REPOS": "${BITBUCKET_ALLOWED_REPOS}",
+        "BITBUCKET_TIER": "${BITBUCKET_TIER:-read}",
+        "BITBUCKET_SINGLE_REPO": "${BITBUCKET_SINGLE_REPO:-}",
+        "BITBUCKET_CA_BUNDLE": "${BITBUCKET_CA_BUNDLE:-}",
+        "BITBUCKET_AUDIT_FILE": "${BITBUCKET_AUDIT_FILE:-}"
+      }
+    }
+  }
+}

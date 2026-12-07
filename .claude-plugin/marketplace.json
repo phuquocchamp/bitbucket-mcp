@@ -1,0 +1,12 @@
+{
+  "name": "bitbucket-mcp",
+  "description": "Marketplace for the bitbucket-mcp plugin",
+  "owner": { "name": "phuquocchamp" },
+  "plugins": [
+    {
+      "name": "bitbucket-mcp",
+      "source": "./",
+      "description": "Bitbucket Data Center MCP server and skill: review, readiness, CI, comments, guarded merge"
+    }
+  ]
+}
