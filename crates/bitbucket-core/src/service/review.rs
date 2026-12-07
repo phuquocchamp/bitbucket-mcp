@@ -40,7 +40,7 @@ fn build_out(mut raw: Vec<ApiBuild>) -> Vec<BuildStatus> {
         .collect()
 }
 
-/// Failed Jenkins builds hand off to the jenkins MCP server.
+/// Failed Jenkins builds point to `build_diagnose` of a Jenkins MCP server, if one is connected.
 fn ci_next(builds: &[BuildStatus]) -> Vec<Next> {
     builds
         .iter()
@@ -50,7 +50,7 @@ fn ci_next(builds: &[BuildStatus]) -> Vec<Next> {
                 Next {
                     server: Some("jenkins".into()),
                     tool: "build_diagnose".into(),
-                    // Jenkins build-status links end in display/redirect (Blue Ocean); jenkins-mcp wants the build URL.
+                    // Jenkins build-status links end in display/redirect (Blue Ocean); Jenkins tools want the build URL.
                     args: json!({"job": b.url.trim_end_matches("display/redirect").trim_end_matches("/").to_owned() + "/"}),
                     why: format!(
                         "build '{}' failed on Jenkins: get the failing stage and log",

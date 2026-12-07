@@ -49,7 +49,8 @@ To request changes after posting the findings: `pr_review_status status=needs_wo
 
 `pr_readiness`: `ready`, and `blockers` in plain words (vetoes from merge checks, conflicts,
 needs-work, open tasks, failed or running builds). Follow `next`:
-- failed Jenkins build → the `jenkins` server's `build_diagnose` with the build URL;
+- failed Jenkins build → `build_diagnose` with the build URL, if a Jenkins MCP server is connected;
+  otherwise give the user the build link;
 - builds running → `pr_watch` (the server waits; do not loop or sleep);
 - open tasks or needs-work → `pr_comments` to see what to fix.
 

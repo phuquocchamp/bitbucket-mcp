@@ -1,7 +1,7 @@
 {
   "name": "bitbucket-mcp",
   "version": "0.1.0",
-  "description": "Bitbucket Data Center for Claude: one-call PR review bundles, merge readiness, CI status with Jenkins handoff, anchored comments, and human-confirmed approve/merge, through the bitbucket-mcp server and skill",
+  "description": "Bitbucket Data Center for Claude: one-call PR review bundles, merge readiness, CI status, anchored comments, and human-confirmed approve/merge, through the bitbucket-mcp server and skill",
   "author": {
     "name": "phuquocchamp"
   },

@@ -160,7 +160,7 @@ impl BitbucketServer {
     }
 
     #[tool(
-        description = "Build statuses reported on a PR's head commit (or a given commit): overall success/failed/in_progress. Failed Jenkins builds come with a `next` hint for the jenkins server's build_diagnose.",
+        description = "Build statuses reported on a PR's head commit (or a given commit): overall success/failed/in_progress. Failed builds carry their URL in `next` (for a Jenkins build: build_diagnose of a Jenkins MCP server, if connected).",
         annotations(
             title = "CI status",
             read_only_hint = true,
