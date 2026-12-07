@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitbucket MCP Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design document for engineers, dense and ordered, conclusion first
+   IDEA a pharmacy box: the page is cut into labelled blocks, each holds one dose of the decision
+   PICTURE the architecture diagram drawn as a mechanism: Claude → adapter → guard → services → two backends → Bitbucket, handing off to jenkins-mcp
+   COLOUR white, emerald #00a86b for read / allow, pale pink #ffd6e0 + deep rose for danger, black ink
+   TYPE Schibsted Grotesk 800 + Schibsted Grotesk, JetBrains Mono for identifiers
+   LAYOUT emerald title band with the verdict and four figures, then the diagram full width; one column of sections below, tables in scroll wrappers; stack under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e6f4ec);--mut:light-dark(#4a4f4c,#9fb8aa);--em:light-dark(#00a86b,#19c37d);--emk:light-dark(#00a86b,#0b3a27);--emi:light-dark(#00140b,#e6f4ec);--pink:light-dark(#ffd6e0,#3a1621);--rose:light-dark(#b0124f,#ff86ad);--line:light-dark(#dfe3e1,#1b3a2b);--soft:light-dark(#f2faf6,#0a2117);--amb:light-dark(#8a5a00,#f3c14b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px)}
+h2{font-size:clamp(24px,2.8vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.86em;overflow-wrap:anywhere}
+.top{background:var(--emk);color:var(--emi)}
+.top .lede{font-size:clamp(17px,1.6vw,20px);max-width:64ch;margin:16px 0 26px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:0;border-top:2px solid currentColor}
+.figs div{padding:14px 16px 4px 0}
+.figs b{display:block;font-size:clamp(30px,3.4vw,44px);font-weight:800;line-height:1}
+.figs span{font-size:14px}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:999px}
+nav.scroll a:hover,nav.scroll a:focus-visible{border-color:var(--em);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.diag{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.diag svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px;max-width:90ch}
+section{border-top:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px)}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.box{border:1px solid var(--line);border-radius:6px;padding:16px 18px;background:var(--soft)}
+.box.pink{background:var(--pink);border-color:transparent}
+.box h3{margin-top:0}
+ul{padding-left:20px;margin:0 0 12px}li{margin:4px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:700;font-size:13.5px;border-bottom:2px solid var(--ink)}
+td code{font-size:12.5px}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:4px;white-space:nowrap}
+.t-read{background:var(--em);color:#00140b}.t-write{background:var(--ink);color:var(--bg)}.t-danger{background:var(--pink);color:var(--rose);outline:1px solid var(--rose)}
+.k{font-size:12.5px;color:var(--mut);white-space:nowrap}
+.star{color:var(--em);font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.chips button{font:600 14px "Schibsted Grotesk",sans-serif;min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button:focus-visible{outline:2px solid var(--em);outline-offset:2px}
+pre{overflow-x:auto;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:14px 16px;font:13px/1.55 "JetBrains Mono",monospace;margin:0}
+.copy{float:right;font:600 13px "Schibsted Grotesk",sans-serif;min-height:36px;padding:4px 12px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.cmp td:first-child{font-weight:700}
+.yes{color:var(--em);font-weight:700}.no{color:var(--rose);font-weight:700}
+.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:0;border-top:4px solid var(--em)}
+.road div{padding:14px 16px 6px 0;border-right:1px solid var(--line);padding-left:14px}
+.road div:first-child{padding-left:0}
+.road b{display:block;font-size:17px;margin-bottom:6px}
+.src a{color:var(--ink)}
+.note{font-size:14px;color:var(--mut)}
+footer{font-size:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px;white-space:normal}.stack td:empty{display:none}.road div{border-right:0;padding-left:0}}
+@media(prefers-reduced-motion:no-preference){.tok{animation:run 6s linear infinite}@keyframes run{from{transform:translateX(0)}to{transform:translateX(900px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>bitbucket-mcp: một server Rust, hai backend, an toàn theo mặc định</h1>
+<p class="lede">Đề xuất: xây bitbucket-mcp theo đúng khuôn jenkins-mcp/jfrog-mcp (core + adapter mỏng, tier, allowlist, elicitation), với hai backend tách biệt cho Cloud và Data Center. Đừng cạnh tranh bằng số lượng tool, vì Atlassian đã có MCP chính thức cho cả Cloud lẫn DC. Hãy cạnh tranh bằng <b>tool tổng hợp cho agent</b> (<code>pr_review_bundle</code>, <code>pr_readiness</code>, <code>ci_diagnose</code>, <code>pr_watch</code>), <b>chính sách phía client</b>, và <b>chuyển tiếp sang jenkins-mcp</b>.</p>
+<div class="figs">
+<div><b>29</b><span>tool đề xuất: 15 read · 9 write · 5 danger</span></div>
+<div><b>7</b><span>MCP Bitbucket hiện có đã khảo sát</span></div>
+<div><b>46</b><span>tool của Rovo MCP (chỉ Cloud, chưa có chặn theo repo)</span></div>
+<div><b>0</b><span>trong 7 server đã khảo sát, chưa server nào có đủ tier + allowlist + elicitation + composite</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Mục lục">
+<a href="#arch">Kiến trúc</a><a href="#tree">Cấu trúc dự án</a><a href="#tools">Tools</a><a href="#perm">Quản lí quyền</a><a href="#agent">Agent cần gì</a><a href="#gap">Đối thủ &amp; gap</a><a href="#rust">Rust</a><a href="#auth">Auth &amp; env</a><a href="#road">Roadmap</a><a href="#open">Câu hỏi mở</a><a href="#src">Nguồn</a>
+</nav>
+
+<section class="band" id="arch">
+<div class="wrap">
+<h2>Kiến trúc: adapter mỏng, guard đứng trước mọi HTTP request</h2>
+<figure>
+<div class="diag">
+<svg viewBox="0 0 1100 450" role="img" aria-label="Claude Code gọi bitbucket-mcp qua stdio. Adapter chuyển sang bitbucket-core: guard, services, phần dùng chung, rồi backend Cloud hoặc DC gọi REST của Bitbucket. Build status chứa URL Jenkins, được chuyển cho jenkins-mcp build_diagnose.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor">
+<rect x="20" y="30" width="160" height="62" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+<text x="100" y="56" text-anchor="middle" font-weight="700">skill bitbucket-mcp</text>
+<text x="100" y="76" text-anchor="middle">tool nào, theo thứ tự nào</text>
+<line x1="100" y1="92" x2="100" y2="148" stroke="currentColor" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+<text x="108" y="124">hướng dẫn</text>
+<rect x="20" y="150" width="160" height="72" rx="6" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+<text x="100" y="182" text-anchor="middle" font-weight="800" font-size="15">Claude Code</text>
+<text x="100" y="203" text-anchor="middle">agent</text>
+<rect x="20" y="340" width="160" height="72" rx="6" fill="none" stroke="currentColor"/>
+<text x="100" y="370" text-anchor="middle" font-weight="700">jenkins-mcp</text>
+<text x="100" y="391" text-anchor="middle" class="mono" font-size="12">build_diagnose</text>
+<line x1="100" y1="222" x2="100" y2="338" stroke="var(--em)" stroke-width="2.5" marker-end="url(#ar)"/>
+<text x="108" y="272" font-weight="700">next: build_diagnose(url)</text>
+<text x="108" y="291">URL lấy từ build status</text>
+<line x1="180" y1="186" x2="248" y2="186" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<text x="214" y="176" text-anchor="middle" font-size="12">stdio</text>
+<text x="214" y="206" text-anchor="middle" font-size="12">JSON-RPC</text>
+<rect x="250" y="120" width="180" height="140" rx="6" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>
+<text x="340" y="148" text-anchor="middle" font-weight="800" font-size="15">bitbucket-mcp</text>
+<text x="340" y="172" text-anchor="middle">rmcp 3.x · adapter mỏng</text>
+<text x="340" y="196" text-anchor="middle">tool theo tier + flavor</text>
+<text x="340" y="218" text-anchor="middle">progress · elicitation</text>
+<text x="340" y="240" text-anchor="middle">CoreError → isError</text>
+<line x1="430" y1="190" x2="478" y2="190" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="480" y="20" width="400" height="412" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+<text x="500" y="44" font-weight="800" font-size="15">bitbucket-core</text>
+<text x="860" y="44" text-anchor="end" font-size="12">không có kiểu MCP</text>
+<rect x="500" y="58" width="360" height="66" rx="5" fill="var(--em)" stroke="none"/>
+<text x="516" y="84" font-weight="800" fill="#00140b">guard</text>
+<text x="516" y="106" fill="#00140b">tier · allowlist glob · session taint · head SHA · Confirmed&lt;Op&gt;</text>
+<line x1="680" y1="124" x2="680" y2="140" stroke="currentColor" marker-end="url(#ar)"/>
+<rect x="500" y="142" width="360" height="72" rx="5" fill="var(--soft)" stroke="currentColor"/>
+<text x="516" y="168" font-weight="800">services</text>
+<text x="516" y="190">review_bundle · readiness · ci_diagnose</text>
+<text x="516" y="207">watch · comment/review · merge</text>
+<line x1="680" y1="214" x2="680" y2="230" stroke="currentColor" marker-end="url(#ar)"/>
+<rect x="500" y="232" width="360" height="72" rx="5" fill="var(--soft)" stroke="currentColor"/>
+<text x="516" y="258" font-weight="800">dùng chung</text>
+<text x="516" y="280">diff parser (stream) · paginator · rate budget</text>
+<text x="516" y="297">secret scan · sanitizer · cap 48k · audit</text>
+<line x1="680" y1="304" x2="680" y2="320" stroke="currentColor" marker-end="url(#ar)"/>
+<rect x="500" y="322" width="360" height="44" rx="5" fill="var(--bg)" stroke="currentColor"/>
+<text x="516" y="349" font-weight="700">backend::cloud</text><text x="846" y="349" text-anchor="end" font-size="12">DTO riêng, anchor from/to</text>
+<rect x="500" y="374" width="360" height="44" rx="5" fill="var(--bg)" stroke="currentColor"/>
+<text x="516" y="401" font-weight="700">backend::dc</text><text x="846" y="401" text-anchor="end" font-size="12">DTO riêng, version lock</text>
+<line x1="860" y1="344" x2="928" y2="344" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="860" y1="396" x2="928" y2="396" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="894" y="336" text-anchor="middle" font-size="11">Basic/Bearer</text>
+<text x="894" y="388" text-anchor="middle" font-size="11">Bearer</text>
+<rect x="930" y="318" width="155" height="52" rx="6" fill="none" stroke="currentColor"/>
+<text x="1007" y="340" text-anchor="middle" font-weight="700">Bitbucket Cloud</text>
+<text x="1007" y="358" text-anchor="middle" font-size="12" class="mono">/2.0</text>
+<rect x="930" y="378" width="155" height="52" rx="6" fill="none" stroke="currentColor"/>
+<text x="1007" y="400" text-anchor="middle" font-weight="700">Bitbucket DC</text>
+<text x="1007" y="418" text-anchor="middle" font-size="12" class="mono">/rest/api/latest</text>
+<rect x="930" y="58" width="155" height="66" rx="6" fill="var(--pink)" stroke="var(--rose)"/>
+<text x="1007" y="84" text-anchor="middle" font-weight="700" fill="var(--rose)">POLICY_DENIED</text>
+<text x="1007" y="104" text-anchor="middle" font-size="12" fill="var(--rose)">không gửi request nào</text>
+<line x1="860" y1="91" x2="928" y2="91" stroke="var(--rose)" stroke-width="1.5" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+</g>
+</svg>
+</div>
+<figcaption>Mọi tool call đi qua guard trước khi chạm network. Hai backend có DTO riêng và không bị ép vào một API chung không có thật. Phần chung chỉ gồm guard, diff parser, paginator, scanner và CoreError. Với DC, CI nằm ở Jenkins nên kết quả trả về <code>next</code> trỏ sang <code>jenkins-mcp</code>. Đây là chuỗi liên kết giữa các MCP mà chưa server nào có.</figcaption>
+</figure>
+
+<div class="two" style="margin-top:28px">
+<div>
+<h3>Vì sao giữ nguyên khuôn jenkins-mcp</h3>
+<ul>
+<li><b>core không biết MCP</b>: sau này có thể làm CLI <code>bb</code> trên cùng core, như kế hoạch jk → jenkins-mcp.</li>
+<li><b>Tier ở lúc đăng ký router</b>: tool trên tier không tồn tại với model, không phải "gọi rồi bị lỗi" như garc33 hay bản fork sooperset.</li>
+<li><b>Lỗi có cấu trúc</b> <code>{code, message, hint, retryable, details}</code> và <code>next</code>, để agent tự sửa đường đi.</li>
+<li><b>Launcher + sha256 + plugin.json</b>: cài một bước, không cần Rust toolchain.</li>
+</ul>
+</div>
+<div>
+<h3>Điểm khác so với jenkins-mcp</h3>
+<ul>
+<li><b>Flavor</b> <code>cloud|dc</code> chọn lúc khởi động, quyết định bộ tool được đăng ký (4 tool Pipelines chỉ có trên Cloud).</li>
+<li><b>Ghi lên nội dung người khác đọc được</b> (comment, PR), nên cần thêm secret scan đầu ra, fingerprint chống trùng và taint private→public.</li>
+<li><b>Cap mặc định 48k ký tự</b> thay vì 64 KiB, vì Claude Code đẩy kết quả trên 50.000 ký tự ra file.</li>
+<li><b>Ghim SHA</b>: write nào phụ thuộc diff cũng bắt buộc <code>expected_head_sha</code>.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="tree">
+<div class="wrap">
+<h2>Cấu trúc dự án: soi gương jenkins-mcp</h2>
+<button class="copy" type="button" data-copy="treepre">Copy</button>
+<pre id="treepre">bitbucket-mcp/
+├── Cargo.toml                 # workspace: resolver 3, edition 2024, rmcp 3.12, reqwest rustls
+├── rust-toolchain.toml
+├── .claude-plugin/
+│   ├── plugin.json            # mcpServers.bitbucket → launcher, env BITBUCKET_*
+│   └── marketplace.json
+├── crates/
+│   ├── bitbucket-core/        # toàn bộ logic, KHÔNG có kiểu MCP
+│   │   ├── src/
+│   │   │   ├── lib.rs         # Core facade, Flavor, prepare()/target() như jenkins
+│   │   │   ├── config.rs      # env → Config, Secret, flavor detect, ${VAR} chưa expand
+│   │   │   ├── error.rs       # Code, CoreError (+ map DC errors[].exceptionName)
+│   │   │   ├── guard.rs       # Tier, glob allow/!deny, SessionPolicy (lock, taint), Confirmed&lt;Op&gt;
+│   │   │   ├── budget.rs      # RequestBudget: X-RateLimit-*, Retry-After, Semaphore
+│   │   │   ├── page.rs        # Paginator stream: Cloud `next` / DC `nextPageStart`
+│   │   │   ├── diff.rs        # streaming unified-diff parser, cắt head/tail, AnchorIndex
+│   │   │   ├── text.rs        # sanitizer Unicode/HTML, UntrustedText, cap 48k + cursor
+│   │   │   ├── scan.rs        # RegexSet secret scanner (outbound)
+│   │   │   ├── fingerprint.rs # marker idempotent cho comment
+│   │   │   ├── audit.rs       # JSONL mỗi tool call, không body, không secret
+│   │   │   ├── model.rs       # kiểu input/output chuẩn hoá (schemars khi feature=schema)
+│   │   │   ├── backend/
+│   │   │   │   ├── mod.rs     # trait Backend: các thao tác cấp agent
+│   │   │   │   ├── cloud/     # client.rs, dto.rs  (api.bitbucket.org/2.0)
+│   │   │   │   └── dc/        # client.rs, dto.rs  (/rest/api/latest, build-status, insights)
+│   │   │   └── service/
+│   │   │       ├── read.rs    # repo/branch/file/search/pr_get/pr_list
+│   │   │       ├── review.rs  # pr_review_bundle, pr_diff_file, pr_threads
+│   │   │       ├── ready.rs   # pr_readiness
+│   │   │       ├── ci.rs      # ci_diagnose, pipeline_log
+│   │   │       ├── write.rs   # comment, review_submit, task, create/update, insights
+│   │   │       ├── merge.rs   # approve, merge, decline, branch_delete (+ plan &amp; confirm)
+│   │   │       └── watch.rs   # pr_watch, pipeline_watch, merge task wait
+│   │   └── tests/             # wiremock: cloud_api.rs, dc_api.rs, toxic_flow.rs
+│   └── bitbucket-mcp/         # adapter mỏng, log chỉ ra stderr
+│       └── src/
+│           ├── main.rs        # Config::from_env → Core → serve(stdio)
+│           ├── server.rs      # router = read (+write) (+danger), lọc theo flavor; cap protocol
+│           ├── error.rs       # ToolFailure → CallToolResult{isError}
+│           └── tools/         # read.rs, review.rs, ci.rs, write.rs, danger.rs, watch.rs
+├── launcher/bitbucket-mcp-launch   # tìm/tải binary release, kiểm sha256
+├── skills/bitbucket-mcp/SKILL.md   # quy trình review, sửa review, merge; luật an toàn
+├── scripts/
+│   ├── mcp_smoke.py           # handshake + danh sách tool theo tier × flavor
+│   └── elicit_test.py         # vòng xác nhận pr_merge với stub Bitbucket
+├── .github/workflows/         # ci.yml (fmt, clippy, test, deny, shellcheck), release.yml
+└── CHANGELOG.md</pre>
+<p class="note" style="margin-top:10px"><code>trait Backend</code> nằm ở cấp thao tác agent (<code>pr_meta</code>, <code>diff_file</code>, <code>threads</code>, <code>statuses</code>…), không ở cấp endpoint. Mỗi impl dùng DTO của riêng mình, rồi chuyển sang <code>model.rs</code>. Trường nào chỉ một nền tảng có (DC <code>version</code>, Cloud <code>pending</code>) thì để <code>Option</code> và ghi rõ trong mô tả tool.</p>
+</div>
+</section>
+
+<section class="band" id="tools">
+<div class="wrap">
+<h2>29 tool, chia theo tier: ít tool, mỗi tool là một bước công việc</h2>
+<p>Tool đánh dấu <span class="star">★</span> là tool tổng hợp hoặc watch: một call thay cho 4 đến 6 call REST, bắt chước <code>build_diagnose</code>/<code>build_watch</code>. Mỗi tool thuộc đúng một tier. Không gộp kiểu <code>method=approve|comment</code>, vì GitHub MCP #2525 cho thấy gộp như vậy làm client không phân quyền được theo từng thao tác.</p>
+<div class="chips" role="group" aria-label="Lọc tier">
+<button type="button" data-f="all" aria-pressed="true">Tất cả</button>
+<button type="button" data-f="read" aria-pressed="false">read (15)</button>
+<button type="button" data-f="write" aria-pressed="false">write (9)</button>
+<button type="button" data-f="danger" aria-pressed="false">danger (5)</button>
+<button type="button" data-f="star" aria-pressed="false">★ tổng hợp</button>
+</div>
+<div class="scroll">
+<table class="stack" id="tooltab">
+<thead><tr><th>Tool</th><th>Tier</th><th>Mục đích</th><th>Cloud</th><th>Data Center</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:10px">Không tier nào có những thứ sau: sửa branch restriction hoặc permission, webhook, quản lý token hay SSH key, commit thẳng file (như <code>edit_file</code> của plugin DC), và rebase PR. Chúng bị bỏ hẳn chứ không giấu sau danger.</p>
+</div>
+</section>
+
+<section class="band" id="perm">
+<div class="wrap">
+<h2>Quản lí quyền: bảy lớp, lớp nào cũng đóng khi có lỗi</h2>
+<figure>
+<div class="diag">
+<svg viewBox="0 0 1100 300" role="img" aria-label="Một tool call đi qua bảy cổng theo thứ tự: tier, flavor, allowlist, session policy, action guard, elicitation, token scope. Hai cổng đầu xảy ra lúc khởi động nên tool bị chặn không tồn tại. Mỗi cổng sau trả một mã lỗi riêng.">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor">
+<rect x="40" y="40" width="270" height="20" rx="3" fill="var(--em)"/>
+<text x="175" y="55" text-anchor="middle" font-weight="700" fill="#00140b" font-size="12">lúc khởi động: tool không được đăng ký</text>
+<rect x="340" y="40" width="720" height="20" rx="3" fill="var(--soft)" stroke="currentColor" stroke-width=".6"/>
+<text x="700" y="55" text-anchor="middle" font-weight="700" font-size="12">mỗi call, trước khi gửi HTTP (lớp 7 là phía Bitbucket)</text>
+<line x1="20" y1="140" x2="1080" y2="140" stroke="currentColor" stroke-width="2" marker-end="url(#ar2)"/>
+<circle class="tok" cx="30" cy="140" r="7" fill="var(--em)"/>
+<g id="gates"></g>
+</g>
+</svg>
+</div>
+<figcaption>Hai cổng đầu bỏ tool khỏi danh sách ngay lúc khởi động. Từ cổng 3 đến 6 chạy trong core trước khi có request nào. Cổng 7 là quyền thật của token phía Bitbucket. Mỗi mã lỗi dẫn tới một hành động riêng: <code>POLICY_DENIED</code> là quyết định cuối, báo người dùng setting nào đang chặn. <code>CONFLICT</code> nghĩa là đọc lại PR rồi thử lại. <code>CANCELLED</code> thì không được thử lại.</figcaption>
+</figure>
+<div class="two" style="margin-top:24px">
+<div class="box">
+<h3>Tier → tool, và lý do</h3>
+<ul>
+<li><span class="tag t-read">read</span> mặc định. Chỉ GET, gắn <code>readOnlyHint</code>. Watch cũng là read vì nó chỉ poll.</li>
+<li><span class="tag t-write">write</span> comment, review, task, tạo hoặc sửa PR, chạy pipeline, Insights report. Những việc này đảo ngược được hoặc chỉ thêm nội dung.</li>
+<li><span class="tag t-danger">danger</span> approve, merge, decline, xóa branch, dừng pipeline. Agent đang dùng token của bạn nên <b>agent chính là bạn</b>: approve của nó được tính vào merge check. Cả năm tool này đều cần elicitation và <code>_meta anthropic/requiresUserInteraction</code>.</li>
+<li><code>pr_review_submit</code> không được APPROVE, chỉ COMMENT hoặc NEEDS_WORK. Muốn approve phải đi qua tool danger.</li>
+</ul>
+</div>
+<div class="box pink">
+<h3>Guard đặc thù cho Bitbucket</h3>
+<ul>
+<li><b>Chặn tự approve</b>: author trùng tài khoản <code>whoami</code>, hoặc PR do chính session này tạo hay push → <code>POLICY_DENIED</code>.</li>
+<li><b>Fork PR</b>: kiểm cả repo nguồn và repo đích với allowlist. Redirect 302/307 cũng được kiểm.</li>
+<li><b>Taint private→public</b>: đã đọc repo private thì không được ghi lên repo public. Đây là chặn trực tiếp luồng exploit Invariant Labs.</li>
+<li><b><code>BITBUCKET_SINGLE_REPO=1</code></b>: session bị khóa vào repo đầu tiên nó chạm tới.</li>
+<li><b>Confirmed&lt;Op&gt;</b>: hàm destructive chỉ nhận token do guard tạo sau khi được xác nhận. Gọi mà chưa xác nhận thì code không compile.</li>
+</ul>
+</div>
+</div>
+<h3>Quyền upstream tối thiểu cho từng tier</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Tier</th><th>Cloud: scope của API token</th><th>DC: HTTP access token</th></tr></thead>
+<tbody>
+<tr><td><span class="tag t-read">read</span></td><td><code>read:repository</code>, <code>read:pullrequest</code>, <code>read:pipeline</code>, <code>read:workspace</code> (cần cho codesearch), <code>read:user</code></td><td>Project hoặc repo token, quyền <b>Repository read</b></td></tr>
+<tr><td><span class="tag t-write">write</span></td><td>thêm <code>write:pullrequest</code>, <code>write:pipeline</code>. Scope không bao hàm nhau, nên phải probe thử thật.</td><td><b>Repository write</b></td></tr>
+<tr><td><span class="tag t-danger">danger</span></td><td>merge/decline không cần thêm scope. Xóa branch cần scope delete. Không bao giờ cần <code>admin:*</code>.</td><td>Theo docs, token <b>không merge được</b> PR. Cần test thật; nếu đúng thì phải fallback sang username + password (Secret).</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="agent">
+<div class="wrap">
+<h2>Agent cần gì để làm việc tốt với Bitbucket</h2>
+<p>Hướng dẫn của Anthropic, GitHub MCP và GitLab MCP chính thức đều đi tới cùng một kết luận: agent làm tốt với ít tool, mỗi tool là một bước công việc, kết quả gọn, ghim SHA, có giới hạn kích thước và lỗi chỉ ra hướng sửa. Agent làm kém với wrapper 1:1 trên REST. Bảng dưới ghép từng nỗi đau thực tế (lấy từ issue tracker của các server hiện có) với lời giải.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Nỗi đau của agent</th><th>Bằng chứng</th><th>Lời giải trong bitbucket-mcp</th></tr></thead>
+<tbody id="paintab"></tbody>
+</table>
+</div>
+
+<h3>Luồng chuẩn: review → sửa → merge</h3>
+<figure>
+<div class="diag">
+<svg viewBox="0 0 1100 230" role="img" aria-label="Luồng agent: pr_review_bundle, pr_review_submit, chờ dev push bằng pr_watch, pr_threads, pr_thread_resolve, pr_readiness, rồi pr_merge có elicitation. Nhánh CI fail đi sang ci_diagnose và jenkins build_diagnose.">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor" id="flow"></g>
+</svg>
+</div>
+<figcaption>Mỗi kết quả mang <code>next</code> chỉ sang bước kế tiếp, nên model không phải tự đoán chuỗi call. Nhánh dưới cùng là điểm khác biệt: build status fail trên DC chứa URL Jenkins, và <code>jenkins-mcp</code> chẩn đoán được ngay.</figcaption>
+</figure>
+
+<h3>Mẫu thiết kế học từ các server tốt nhất</h3>
+<div class="two">
+<ul>
+<li><b>GitHub MCP</b>: review dạng pending rồi submit; <code>expectedHeadSha</code> khi merge; <code>--read-only</code> luôn thắng mọi lựa chọn tool; làm sạch nội dung (Unicode ẩn, HTML).</li>
+<li><b>GitLab MCP chính thức</b>: <code>detail=none|stats|full_patch</code> (mặc định stats); diff phân trang bằng cursor; approve và merge bắt buộc <code>diffHeadSha</code>; trạng thái idempotent kiểu <code>already_approved</code>; từ chối dòng bắt đầu bằng <code>/</code>.</li>
+</ul>
+<ul>
+<li><b>zereight/gitlab-mcp</b>: <code>readonly|modify|full</code>, allowlist project, log CI đọc tail hoặc tìm bằng regex.</li>
+<li><b>Anthropic, "writing tools for agents"</b>: tool theo workflow, namespace rõ, <code>response_format</code> gọn hoặc đầy đủ, phân trang và cắt có mặc định, lỗi chỉ ra hướng sửa.</li>
+<li><b>Claude Code</b>: cảnh báo ở 10k token, cap 25k token, đẩy ra file khi trên 50.000 ký tự. Vì vậy cap là 48k, và chỉ <code>pr_diff_file</code>/<code>pipeline_log</code> khai báo <code>maxResultSizeChars</code>.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="band" id="gap">
+<div class="wrap">
+<h2>Đối thủ: Atlassian đã có MCP chính thức, nhưng chưa có ai làm chính sách và tool tổng hợp</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Server</th><th>Backend</th><th>Tool</th><th>An toàn</th><th>Thiếu gì</th></tr></thead>
+<tbody id="gaptab"></tbody>
+</table>
+</div>
+<h3>Ma trận tính năng</h3>
+<div class="scroll">
+<table class="cmp">
+<thead><tr><th>Tính năng</th><th>Rovo</th><th>DC plugin</th><th>garc33</th><th>Matan</th><th>fork Python</th><th>bitbucket-mcp</th></tr></thead>
+<tbody id="cmptab"></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:10px">Ma trận là phân tích tổng hợp từ README và issue của từng server (xem nguồn), không phải số liệu do các dự án công bố. "~" là có một phần.</p>
+</div>
+</section>
+
+<section class="band" id="rust">
+<div class="wrap">
+<h2>Rust: lợi thế nằm ở sự đúng đắn và giới hạn tài nguyên, không ở tốc độ REST</h2>
+<p>Nói thẳng: Rust không làm REST call nhanh hơn, vì thời gian chủ yếu là chờ Bitbucket. Lợi thế thật nằm ở ba chỗ. Thứ nhất, các bất biến an toàn được compiler ép buộc. Thứ hai, fan-out song song có giới hạn rẻ. Thứ ba, xử lý diff và log lớn với bộ nhớ cố định. Các điểm này đều đã được kiểm chứng trong jenkins-mcp của bạn.</p>
+<div class="two">
+<div class="box">
+<h3>MVP: dùng ngay</h3>
+<ul id="rustmvp"></ul>
+</div>
+<div class="box">
+<h3>Phase 2: các canh bạc tạo đột phá</h3>
+<ul id="rustp2"></ul>
+</div>
+</div>
+<h3>Fan-out của <code>pr_review_bundle</code></h3>
+<figure>
+<div class="diag">
+<svg viewBox="0 0 1100 280" role="img" aria-label="pr_review_bundle chạy song song sáu request qua semaphore bốn slot và rate budget, gộp kết quả, cắt theo ngân sách 48k, rồi trả kết quả có next và cursor.">
+<defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g font-family="Schibsted Grotesk, sans-serif" font-size="13" fill="currentColor" id="fan"></g>
+</svg>
+</div>
+<figcaption>JoinSet cộng Semaphore (khoảng 4 slot) chia chung một RequestBudget đọc <code>X-RateLimit-*</code>. Khi gần chạm limit (Cloud 1.000/h cho API token), các phần phụ như Insights bị bỏ trước và kết quả nói rõ điều đó trong <code>next</code>. Diff được parse dạng stream, nên bộ nhớ chỉ cỡ một hunk.</figcaption>
+</figure>
+<h3>Rust giúp gì, và không giúp gì</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Khía cạnh</th><th>Rust mang lại</th><th>Không nên kỳ vọng</th></tr></thead>
+<tbody>
+<tr><td>An toàn hành động</td><td><code>Confirmed&lt;Op&gt;</code> typestate, <code>Secret</code> không in ra được, tier gate ngay ở router</td><td>Không thay được human-in-the-loop; annotation chỉ là gợi ý</td></tr>
+<tr><td>Hiệu năng</td><td>Fan-out tokio rẻ, parse diff/log dạng stream, khởi động nhanh, binary tĩnh một file</td><td>REST không nhanh hơn; rate limit 1.000/h của Cloud mới là nút cổ chai</td></tr>
+<tr><td>Phân phối</td><td>Một binary cho mỗi OS, launcher sha256, không cần Node/Python runtime</td><td>Tên crate <code>bitbucket-mcp</code> trên crates.io có vẻ đã bị dùng; phát hành qua GitHub Releases</td></tr>
+<tr><td>Đột phá</td><td><code>gix</code> diff local (bucket git 60k/h), tree-sitter map hunk → symbol</td><td>WASM, tối ưu zero-copy, classifier LLM chống injection: bỏ qua</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="auth">
+<div class="wrap">
+<h2>Auth và cấu hình: app password đã chết, chỉ dùng token</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Backend</th><th>Phương thức</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead>
+<tbody id="authtab"></tbody>
+</table>
+</div>
+<h3>Biến môi trường (env-only, như jenkins-mcp)</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Biến</th><th>Ý nghĩa</th></tr></thead>
+<tbody id="envtab"></tbody>
+</table>
+</div>
+<h3>plugin.json</h3>
+<button class="copy" type="button" data-copy="plugpre">Copy</button>
+<pre id="plugpre">"mcpServers": {
+  "bitbucket": {
+    "type": "stdio",
+    "command": "${CLAUDE_PLUGIN_ROOT}/launcher/bitbucket-mcp-launch",
+    "timeout": 3600000,
+    "env": {
+      "BITBUCKET_URL": "${BITBUCKET_URL:-https://api.bitbucket.org/2.0}",
+      "BITBUCKET_FLAVOR": "${BITBUCKET_FLAVOR:-}",
+      "BITBUCKET_WORKSPACE": "${BITBUCKET_WORKSPACE:-}",
+      "BITBUCKET_EMAIL": "${BITBUCKET_EMAIL:-}",
+      "BITBUCKET_API_TOKEN": "${BITBUCKET_API_TOKEN:-}",
+      "BITBUCKET_ACCESS_TOKEN": "${BITBUCKET_ACCESS_TOKEN:-}",
+      "BITBUCKET_TOKEN": "${BITBUCKET_TOKEN:-}",
+      "BITBUCKET_TIER": "${BITBUCKET_TIER:-read}",
+      "BITBUCKET_ALLOWED_REPOS": "${BITBUCKET_ALLOWED_REPOS}"
+    }
+  }
+}</pre>
+</div>
+</section>
+
+<section class="band" id="road">
+<div class="wrap">
+<h2>Roadmap: spike một tuần, rồi read → write → danger</h2>
+<div class="road" id="roadgrid"></div>
+</div>
+</section>
+
+<section class="band" id="open">
+<div class="wrap">
+<h2>Câu hỏi mở cần chốt trước khi code</h2>
+<p>Câu đầu tiên quyết định spike: trong workspace của bạn không có dấu vết nào cho thấy đang dùng Cloud hay DC, nên bản thiết kế phủ cả hai.</p>
+<ol id="openlist"></ol>
+</div>
+</section>
+
+<section class="band src" id="src">
+<div class="wrap">
+<h2>Nguồn chính</h2>
+<p class="note">Nghiên cứu bằng 6 agent song song cùng một agent phản biện, ngày 2026-12-07. Agent phản biện đã bỏ các khẳng định không có nguồn, ví dụ benchmark RSS Rust và Python tự công bố.</p>
+<ul id="srclist"></ul>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">Bản thiết kế bitbucket-mcp · theo khuôn jenkins-mcp và jfrog-mcp · nghiên cứu ngày 7/12/2026</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const c=s=>s==='n/a'?'<span class="k">n/a</span>':'<code>'+esc(s)+'</code>';
+
+const T=[
+['whoami','read',0,'Kiểm tra auth lúc khởi động và khi được gọi: flavor, tài khoản, version, tier, allowlist, rate limit còn lại. Không thể có chuyện báo "connected" khi chưa có auth.','GET /2.0/user','GET /rest/api/latest/application-properties'],
+['repo_list','read',0,'Repo token nhìn thấy, đã lọc qua allowlist; có default branch và cờ private.','GET /2.0/repositories/{w}?q=','GET …/projects/{p}/repos'],
+['branch_list','read',0,'Branch, đánh dấu default, head SHA; lọc theo tên.','GET …/refs/branches?q=','GET …/branches?filterText=&details=true'],
+['file_get','read',0,'Đọc file hoặc một khoảng dòng tại ref/SHA (CODEOWNERS, ngữ cảnh quanh hunk), có giới hạn byte. Path được percent-encode.','GET …/src/{commit}/{path}','GET …/raw/{path}?at={ref}'],
+['code_search','read',0,'Tìm code lexical; kết quả lọc lại qua allowlist. Trên DC chỉ đăng ký khi có index.','POST /2.0/workspaces/{w}/codesearch','POST /rest/search/latest/search'],
+['pr_list','read',0,'PR theo repo, state, author, hoặc "PR tôi cần review". Dòng gọn: id, title, head SHA, số task/comment.','GET …/pullrequests?state=&q=','GET /rest/api/latest/dashboard/pull-requests?role='],
+['pr_get','read',0,'Metadata PR: head/base SHA, version (DC), participants và trạng thái, draft. Description trả về dạng untrusted.','GET …/pullrequests/{id}','GET …/pull-requests/{id}'],
+['pr_review_bundle','read',1,'Một call để review: meta + SHA pin, diffstat, diff từng file trong ngân sách byte (bỏ lock/generated), thread chưa resolve, task, build status. Status fail → next jenkins build_diagnose.','fan-out: PR, diffstat, diff?path=, comments, tasks, statuses','fan-out: PR, changes (UNREVIEWED), diff/{path}, activities, blocker-comments, build-status'],
+['pr_diff_file','read',0,'Diff một file ghim theo SHA, cắt head 60% / tail 40%, cursor theo hunk, trả kèm danh sách dòng anchor hợp lệ cho pr_comment.','GET …/diff/{src}..{dst}?path=&context=','GET …/pull-requests/{id}/diff/{path}?contextLines='],
+['pr_threads','read',0,'Thread comment kèm trạng thái resolve, mặc định chỉ unresolved; có file:line, cờ outdated, author có tin cậy không. Phân trang đủ, không bị cắt ở 10.','GET …/pullrequests/{id}/comments','GET …/pull-requests/{id}/activities'],
+['pr_readiness','read',1,'"Merge được chưa, nếu chưa thì vì sao?" Verdict ready/blocked, check đang chặn, task mở, build thiếu, approval, kèm next.','GET …/mergeability/checks + statuses','GET …/merge (vetoes) + required-builds + build-status stats'],
+['pr_watch','read',1,'Server poll, gửi progress tới khi build xong hoặc fail, head đổi, review đổi, hoặc hết hạn → timed_out + next, như build_watch.','poll PR + /statuses','poll PR + build-status/commits/stats/{sha}'],
+['ci_diagnose','read',1,'Cloud: step fail + log tail (Range) + test case fail + Insights. DC: build status fail có URL → next jenkins build_diagnose.','pipelines → steps → log (Range) → test_cases','/rest/build-status/latest/commits/{sha} + insights'],
+['pipeline_log','read',0,'Tail hoặc tìm regex trong log step Pipelines theo từng đoạn Range, bộ nhớ cố định. Chỉ có trên Cloud.','GET …/steps/{s}/log','n/a'],
+['pipeline_watch','read',1,'Theo dõi pipeline, trả về ngay khi một step fail, đã kèm ci_diagnose. Chỉ có trên Cloud.','poll pipelines/{uuid} + steps','n/a'],
+['pr_create','write',1,'Idempotent: nếu đã có PR mở cùng source→dest thì trả về PR đó; tự điền default reviewer; hỗ trợ draft; quét secret trong body.','POST …/pullrequests','POST …/pull-requests'],
+['pr_update','write',0,'Sửa title, description, reviewer, draft. DC 409 do version cũ → CONFLICT retryable.','PUT …/pullrequests/{id}','PUT …/pull-requests/{id} (version)'],
+['pr_comment','write',1,'Comment chung, reply, hoặc inline. Anchor kiểm với diff đã ghim; bắt buộc expected_head_sha; fingerprint ẩn để upsert thay vì tạo trùng; quét secret; từ chối dòng bắt đầu bằng "/".','POST …/comments {inline{path,from,to}}','POST …/comments {anchor{path,line,lineType,fileType,fromHash,toHash}}'],
+['pr_review_submit','write',1,'Batch findings + summary: đọc lại head, dedup theo fingerprint, kiểm dòng rồi post. Trả về posted / skipped_duplicate / rejected_line. Chỉ COMMENT hoặc NEEDS_WORK.','POST tuần tự (không có endpoint publish công khai)','comment PENDING → PUT …/review?version=N'],
+['pr_thread_resolve','write',0,'Resolve hoặc reopen thread/task. Idempotent: đã resolve rồi thì vẫn trả thành công.','POST|DELETE …/comments/{cid}/resolve','PUT …/comments/{cid}?version= {threadResolved}'],
+['pr_task','write',0,'Tạo, sửa, resolve task, có thể gắn vào comment.','POST/PUT …/tasks[/{id}]','comment severity=BLOCKER'],
+['pr_request_changes','write',0,'Đặt hoặc bỏ "changes requested". Thao tác này chặn merge chứ không mở merge, nên để ở write.','POST|DELETE …/request-changes','PUT …/participants/{slug} NEEDS_WORK'],
+['insights_report_put','write',0,'Upsert finding của máy thành Code Insights report và annotation theo key cho mỗi commit, thay cho spam comment.','PUT …/commit/{sha}/reports/{id}','PUT /rest/insights/latest/…/reports/{key}'],
+['pipeline_run','write',0,'Chạy pipeline cho branch, commit hoặc custom; next → pipeline_watch. Không trigger lại sau lỗi có uuid.','POST …/pipelines/','n/a'],
+['pr_approve','danger',0,'Approve sau elicitation. Chặn nếu author là chính tài khoản đang dùng hoặc PR do session tạo/push. Bắt buộc expected_head_sha.','POST …/approve','PUT …/participants/{slug} APPROVED'],
+['pr_merge','danger',1,'Gọi pr_readiness, so expected_head_sha, elicitation rồi merge. Cloud: chờ async task bằng progress, có deadline. Không bao giờ tự retry.','POST …/merge?async=true → task-status','GET …/merge → POST …/merge?version=N'],
+['pr_decline','danger',0,'Decline PR sau elicitation.','POST …/decline','POST …/decline?version=N'],
+['branch_delete','danger',0,'Xóa branch sau elicitation; từ chối default branch và branch còn PR mở.','DELETE …/refs/branches/{name}','DELETE /rest/branch-utils/latest/…/branches'],
+['pipeline_stop','danger',0,'Dừng pipeline đang chạy sau elicitation. Chỉ có trên Cloud.','POST …/pipelines/{uuid}/stopPipeline','n/a']
+];
+const tb=document.querySelector('#tooltab tbody');
+const renderTools=f=>{tb.innerHTML=T.filter(t=>f==='all'||(f==='star'?t[2]:t[1]===f)).map(t=>`<tr><td><code><b>${esc(t[0])}</b></code>${t[2]?' <span class="star">★</span>':''}</td><td><span class="tag t-${t[1]}">${t[1]}</span></td><td>${esc(t[3])}</td><td>${c(t[4])}</td><td>${c(t[5])}</td></tr>`).join('')};
+renderTools('all');
+for(const b of document.querySelectorAll('.chips button'))b.addEventListener('click',()=>{for(const x of document.querySelectorAll('.chips button'))x.setAttribute('aria-pressed',x===b);renderTools(b.dataset.f)});
+
+const G=[['1 Tier','tool không có','không đăng ký'],['2 Flavor','cloud | dc','tool không có'],['3 Allowlist','glob + !deny','POLICY_DENIED'],['4 Session','lock · taint','POLICY_DENIED'],['5 Action guard','SHA · tự approve','CONFLICT / DENIED'],['6 Elicitation','người xác nhận','CANCELLED'],['7 Token scope','Bitbucket','FORBIDDEN / 401']];
+document.getElementById('gates').innerHTML=G.map((g,i)=>{const x=40+i*150;const d=i>=5;return `<rect x="${x}" y="90" width="120" height="100" rx="6" fill="${i<2?'var(--em)':d?'var(--pink)':'var(--bg)'}" stroke="${d?'var(--rose)':'currentColor'}" stroke-width="1.4"/><text x="${x+60}" y="122" text-anchor="middle" font-weight="800" ${i<2?'fill="#00140b"':d?'fill="var(--rose)"':''}>${esc(g[0])}</text><text x="${x+60}" y="146" text-anchor="middle" font-size="12" ${i<2?'fill="#00140b"':d?'fill="var(--rose)"':''}>${esc(g[1])}</text><text x="${x+60}" y="225" text-anchor="middle" font-size="12" class="mono">${esc(g[2])}</text><line x1="${x+60}" y1="190" x2="${x+60}" y2="208" stroke="currentColor" stroke-dasharray="3 3"/>`}).join('')+'<text x="1080" y="270" text-anchor="end" font-weight="700">→ HTTP tới Bitbucket</text>';
+
+const F=[['pr_review_bundle','đọc diff gọn'],['pr_review_submit','post finding'],['pr_watch','chờ dev push'],['pr_threads','còn gì chưa xong'],['pr_thread_resolve','đóng thread'],['pr_readiness','merge được chưa'],['pr_merge','elicitation']];
+document.getElementById('flow').innerHTML=F.map((f,i)=>{const x=20+i*152;const last=i===F.length-1;return `<rect x="${x}" y="40" width="134" height="62" rx="6" fill="${last?'var(--pink)':i===0?'var(--em)':'var(--bg)'}" stroke="${last?'var(--rose)':'currentColor'}" stroke-width="1.4"/><text x="${x+67}" y="66" text-anchor="middle" font-weight="700" font-size="12" class="mono" ${i===0?'fill="#00140b"':last?'fill="var(--rose)"':''}>${esc(f[0])}</text><text x="${x+67}" y="87" text-anchor="middle" font-size="12" ${i===0?'fill="#00140b"':last?'fill="var(--rose)"':''}>${esc(f[1])}</text>${last?'':`<line x1="${x+134}" y1="71" x2="${x+150}" y2="71" stroke="currentColor" marker-end="url(#ar3)"/>`}`}).join('')+
+`<path d="M${20+2*152+67},102 V160 H${20+2*152+120}" fill="none" stroke="var(--rose)" stroke-width="1.6" marker-end="url(#ar3)"/><text x="${20+2*152+75}" y="132" font-size="12" fill="var(--rose)">build fail</text><rect x="${20+2*152+122}" y="140" width="130" height="40" rx="6" fill="var(--bg)" stroke="currentColor"/><text x="${20+2*152+187}" y="165" text-anchor="middle" class="mono" font-size="12">ci_diagnose</text><line x1="${20+2*152+252}" y1="160" x2="${20+2*152+290}" y2="160" stroke="var(--em)" stroke-width="2" marker-end="url(#ar3)"/><rect x="${20+2*152+292}" y="140" width="190" height="40" rx="6" fill="var(--soft)" stroke="var(--em)" stroke-width="1.6"/><text x="${20+2*152+387}" y="165" text-anchor="middle" class="mono" font-size="12">jenkins build_diagnose</text>`;
+
+const P=[
+['Diff quá lớn, tràn context','Claude Code: cap 25k token, trên 50k ký tự thì đẩy ra file; aashari #213 không chỉnh được limit','pr_review_bundle: ngân sách byte, bỏ lock/generated, xếp hạng file, cursor next'],
+['Comment inline sai dòng, lỗi phổ biến nhất','Rovo #167; Matan #74 (reply), #67 (resolve)','pr_diff_file trả AnchorIndex; pr_comment chỉ nhận dòng có trong diff, copy fromHash/toHash/lineType của DC thay vì tự dựng'],
+['Comment trùng lặp mỗi lần push','Thảo luận cộng đồng GitHub #189767','Fingerprint ẩn + upsert, dung sai ±3 dòng; finding của máy đưa vào Code Insights PUT theo key'],
+['Review trên diff đã cũ','GitLab bắt buộc diffHeadSha; GitHub có expectedHeadSha','expected_head_sha bắt buộc với mọi write; DC dùng thêm version + lastReviewedCommit (atomic)'],
+['Bị cắt ở 10 hoặc 25 phần tử','Matan #71 (10 comment), garc33 #35 (25 activity), Rovo #152','Paginator đi theo next/nextPageStart tới ngân sách, trả cursor mờ'],
+['Phải tự poll CI','Agent tốn token cho vòng lặp sleep','pr_watch / pipeline_watch: server poll + progress, timed_out + next'],
+['CI fail nhưng không rõ vì sao','Agentic Pipelines: analyzePipelineStepFailure "chưa hỗ trợ"','ci_diagnose: một call; DC chuyển URL sang jenkins-mcp'],
+['Không biết vì sao merge bị chặn','Branch restriction cần quyền admin để đọc','pr_readiness dùng mergeability/checks (Cloud) và merge vetoes (DC), chỉ cần read'],
+['Bị prompt injection qua description/comment','Exploit Invariant Labs trên GitHub MCP','UntrustedText + sanitizer, taint private→public, single-repo lock'],
+['Lỗi mơ hồ: 403, 410, "connected" khi chưa auth','aashari #216, #229, #230; Matan #119','whoami probe lúc khởi động; CoreError có hint (token hết hạn, thiếu scope cụ thể)']
+];
+document.getElementById('paintab').innerHTML=P.map(p=>`<tr><td><b>${esc(p[0])}</b></td><td>${esc(p[1])}</td><td>${esc(p[2])}</td></tr>`).join('');
+
+const GP=[
+['Atlassian Rovo MCP','Cloud (remote)','46 (31 read / 15 write), qua discover/executeWrite','Scope OAuth/API token + ask/deny phía client','Không có DC; không allowlist repo; không elicitation; không cap byte; tool diagnose "chưa hỗ trợ"; issue #215 thread status, #271 nhiều workspace'],
+['MCP for Bitbucket DC (plugin chính thức)','DC 9.x/10.x, bundle trong 10.5','Whitelist 1:1 REST (mcp-tools.json), có merge + edit_file','Whitelist cho cả instance + permission của token','Cần admin cài; HTTP nên client stdio phải dùng mcp-remote; không allowlist phía user; không tool tổng hợp; edit_file commit thẳng'],
+['aashari/mcp-server-atlassian-bitbucket','Cloud · TypeScript','6 tool generic bb_get/post/…','Không có','Passthrough REST thô; limit ~40k cố định; báo connected khi chưa auth; 403 với scoped token'],
+['MatanYemini/bitbucket-mcp','Cloud · JavaScript','40','BITBUCKET_ENABLE_DANGEROUS (chỉ cho delete)','Comment bị cắt ở 10, không reply được, resolve lỗi, enum merge sai, approve trả 400'],
+['garc33/bitbucket-server-mcp-server','DC · TypeScript','27','READ_ONLY (tool vẫn đăng ký), chặn xóa default branch','Không có Cloud; không allowlist; cắt diff theo dòng chứ không theo byte; không chẩn đoán CI'],
+['mcp-atlassian-with-bitbucket','Cloud + DC · Python','64, chia 12 toolset','READ_ONLY_MODE, TOOLSETS','Cần runtime Python; không allowlist; không elicitation; không tool tổng hợp hay watch'],
+['Ibrahimogod/bitbucket-mcp','Cloud · Rust (rmcp)','CRUD cơ bản','Không có','Protocol 2024-11-05; vẫn hướng dẫn app password (đã chết); không tier']
+];
+document.getElementById('gaptab').innerHTML=GP.map(g=>`<tr><td><b>${esc(g[0])}</b></td><td>${esc(g[1])}</td><td>${esc(g[2])}</td><td>${esc(g[3])}</td><td>${esc(g[4])}</td></tr>`).join('');
+
+const M=[['Cloud + DC','no','~','no','no','yes','yes'],['Tier, tool không được đăng ký','~','yes','no','no','no','yes'],['Allowlist repo glob + deny','no','no','no','no','no','yes'],['Elicitation cho thao tác nguy hiểm','no','no','no','no','no','yes'],['Tool tổng hợp (review/readiness/diagnose)','~','no','no','no','no','yes'],['Watch server-side + progress','no','no','no','no','no','yes'],['Cap output + next cursor','no','no','~','no','~','yes'],['Chống prompt injection (untrusted, taint)','no','no','no','no','no','yes'],['Chạy local stdio, không cần admin','no','no','yes','yes','yes','yes']];
+const sym={yes:'<span class="yes">có</span>',no:'<span class="no">không</span>','~':'~'};
+document.getElementById('cmptab').innerHTML=M.map(r=>`<tr><td>${esc(r[0])}</td>${r.slice(1).map(v=>`<td>${sym[v]}</td>`).join('')}</tr>`).join('');
+
+const RM=['<b>Copy nguyên workspace jenkins-mcp</b>: config, Secret, CoreError, guard, launcher, plugin.json. Dùng rmcp 3.12, cap protocol ở 2025-11-25 để elicitation vẫn chạy.','<b>Hai backend có kiểu riêng</b> (<code>cloud::</code>, <code>dc::</code>). Serde chịu được dữ liệu lạ (<code>#[serde(other)]</code>) cho activities của DC.','<b>Fan-out có giới hạn</b>: JoinSet + Semaphore + RequestBudget dùng chung cho pr_review_bundle, pr_readiness, ci_diagnose.','<b>Parser unified diff dạng stream</b> trên byte stream của reqwest: bộ nhớ O(một hunk), sinh luôn AnchorIndex.','<b>Log tail bằng HTTP Range</b> (<code>bytes=-N</code>), tìm regex theo từng đoạn.','<b>Typestate</b> <code>Confirmed&lt;Op&gt;</code>: thao tác destructive mà chưa xác nhận thì không compile.','<b>RegexSet</b> quét secret đầu ra; sanitizer Unicode/HTML đầu vào.','<b>Watch</b> chạy trên tokio interval + <code>notify_progress</code>, có deadline, timed_out + next.'];
+const R2=['<b>gix (gitoxide)</b>: fetch, diff và blame local. Dùng bucket git 60k/h thay vì REST 1k/h; có ngữ cảnh full file, phát hiện rename, anchor chính xác.','<b>tree-sitter-tags</b>: map hunk → hàm/class bị đổi. pr_review_bundle sẽ nói được "hàm nào thay đổi". Mỗi ngôn ngữ là một cargo feature tùy chọn.','<b>owners_suggest</b>: CODEOWNERS của branch đích + người commit gần đây qua blame.','<b>MRTR (MCP 2026-07-28)</b>: xác nhận bằng <code>requestState</code> ký HMAC trên {tool, digest args, head SHA, principal, expiry}, rồi mới bỏ cap 2025-11-25.','<b>Sinh client DC từ OpenAPI 10.5</b> (progenitor), test chéo các bản 9.4 / 10.0 / 10.5.','<b>Streamable HTTP</b> cho cả team, với state theo từng session (bài học GO-2026-5779).'];
+document.getElementById('rustmvp').innerHTML=RM.map(x=>`<li>${x}</li>`).join('');
+document.getElementById('rustp2').innerHTML=R2.map(x=>`<li>${x}</li>`).join('');
+
+const FN=['GET pullrequests/{id}','GET diffstat','GET diff?path= × N','GET comments (all pages)','GET tasks','GET statuses'];
+document.getElementById('fan').innerHTML=`<rect x="20" y="105" width="170" height="64" rx="6" fill="var(--em)"/><text x="105" y="133" text-anchor="middle" font-weight="800" class="mono" font-size="12" fill="#00140b">pr_review_bundle</text><text x="105" y="153" text-anchor="middle" font-size="12" fill="#00140b">1 tool call</text><rect x="235" y="85" width="120" height="104" rx="6" fill="var(--soft)" stroke="currentColor"/><text x="295" y="125" text-anchor="middle" font-weight="700">Semaphore 4</text><text x="295" y="145" text-anchor="middle" font-size="12">+ rate budget</text><line x1="190" y1="137" x2="233" y2="137" stroke="currentColor" marker-end="url(#ar4)"/>`+
+FN.map((f,i)=>{const y=20+i*42;return `<line x1="355" y1="137" x2="418" y2="${y+15}" stroke="currentColor" stroke-width=".9"/><rect x="420" y="${y}" width="230" height="30" rx="4" fill="var(--bg)" stroke="currentColor"/><text x="432" y="${y+20}" class="mono" font-size="12">${esc(f)}</text><line x1="650" y1="${y+15}" x2="718" y2="137" stroke="currentColor" stroke-width=".9"/>`}).join('')+
+`<rect x="720" y="95" width="160" height="84" rx="6" fill="var(--soft)" stroke="currentColor"/><text x="800" y="128" text-anchor="middle" font-weight="700">gộp + cắt</text><text x="800" y="148" text-anchor="middle" font-size="12">ngân sách 48k</text><line x1="880" y1="137" x2="918" y2="137" stroke="currentColor" marker-end="url(#ar4)"/><rect x="920" y="85" width="160" height="104" rx="6" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/><text x="1000" y="115" text-anchor="middle" font-weight="700">kết quả</text><text x="1000" y="137" text-anchor="middle" font-size="12">head_sha pin</text><text x="1000" y="155" text-anchor="middle" font-size="12">truncated + cursor</text><text x="1000" y="173" text-anchor="middle" font-size="12">next: jenkins …</text>`;
+
+const A=[['Cloud','Scoped API token: Basic email:token','mặc định','Hết hạn tối đa 1 năm; scope không bao hàm nhau; hành động dưới tên người dùng; 1.000 req/h'],['Cloud','Repo/project/workspace access token: Bearer','hỗ trợ','Cách duy nhất để có rate limit nâng cấp (tới 10.000/h); hành động ghi dưới tên token; không có /user'],['Cloud','App password','từ chối','Không tạo mới được từ 9/9/2025; tắt hẳn tháng 6/2026. Khởi động sẽ báo CONFIG kèm hướng dẫn chuyển'],['Cloud','OAuth 3LO / Rovo OAuth 2.1','ngoài MVP','Cần callback trên browser, xung đột với cấu hình chỉ qua env'],['DC','Personal HTTP access token: Bearer','mặc định','Hành động dưới tên người dùng; docs nói token không merge được, cần test'],['DC','Project/repo token: Bearer','khuyên dùng cho read/write','Phạm vi ảnh hưởng nhỏ nhất; tạo token cần quyền admin của project/repo'],['DC','Username + password: Basic','chỉ để merge','Chỉ dùng nếu test xác nhận token không merge được; giữ trong Secret; có thể bị SSO/2FA chặn']];
+document.getElementById('authtab').innerHTML=A.map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1])}</td><td><b>${esc(a[2])}</b></td><td>${esc(a[3])}</td></tr>`).join('');
+
+const E=[['BITBUCKET_URL','Mặc định https://api.bitbucket.org/2.0. Với DC là gốc instance, server tự nối /rest/…'],['BITBUCKET_FLAVOR','cloud | dc, tự nhận diện từ URL nếu để trống'],['BITBUCKET_WORKSPACE','Workspace mặc định của Cloud (cũng dùng cho codesearch)'],['BITBUCKET_EMAIL + BITBUCKET_API_TOKEN','Cloud: email Atlassian (không phải git username) + scoped token'],['BITBUCKET_ACCESS_TOKEN','Cloud: access token Bearer, loại trừ với cặp email/token'],['BITBUCKET_TOKEN','DC: HTTP access token Bearer'],['BITBUCKET_USERNAME / _PASSWORD','DC: Basic cho personal token, hoặc fallback khi merge'],['BITBUCKET_TIER','read (mặc định) | write | danger'],['BITBUCKET_ALLOWED_REPOS','Bắt buộc. Ví dụ "proj/**,!proj/infra"; để trống thì chặn hết'],['BITBUCKET_SINGLE_REPO','1 = khóa session vào repo đầu tiên'],['BITBUCKET_ALLOW_PUBLIC_WRITE','1 = tắt luật taint private→public'],['BITBUCKET_TRUSTED_AUTHORS','Danh sách author có text được đánh dấu trusted'],['BITBUCKET_MAX_OUTPUT_CHARS','Mặc định 48000, tối đa 65536'],['BITBUCKET_DIFF_MAX_LINES_PER_FILE / _DIFF_EXCLUDE','Cắt diff theo file; glob bỏ qua (lock, vendor, generated)'],['BITBUCKET_TIMEOUT_SECS / _WATCH_MAX_SECS','Timeout HTTP; trần thời gian cho watch'],['BITBUCKET_AUDIT_FILE','File JSONL audit (mặc định ghi ra stderr)'],['BITBUCKET_CA_BUNDLE / _CUSTOM_HEADERS','DC: CA nội bộ; header cho proxy zero-trust'],['BITBUCKET_MCP_BIN','Launcher dùng binary local thay vì tải release']];
+document.getElementById('envtab').innerHTML=E.map(e=>`<tr><td><code>${esc(e[0])}</code></td><td>${esc(e[1])}</td></tr>`).join('');
+
+const RD=[['0 · Spike (1 tuần)',['Chốt Cloud, DC hay cả hai','Probe thật: scope để approve/comment trên Cloud, token DC có merge được không, marker HTML có ẩn được không','Ghi lại fixture wiremock','Dựng khung từ jenkins-mcp']],['1 · MVP read',['whoami, repo/branch/file, pr_list/get, pr_diff_file, pr_threads','pr_review_bundle, pr_readiness','ci_diagnose, pipeline_log','Allowlist, untrusted, cap 48k, audit, budget']],['2 · Write',['pr_comment (anchor, fingerprint, secret scan)','pr_review_submit, resolve, task, request_changes','pr_create idempotent, pr_update, insights, pipeline_run','Taint + single-repo + test toxic flow']],['3 · Danger + watch',['pr_approve (chặn tự approve), pr_merge, decline, branch_delete, pipeline_stop','Elicitation + NEEDS_CONFIRMATION + Confirmed<Op>','pr_watch, pipeline_watch','Skill: review, sửa review, merge']],['4 · Phase 2',['MRTR + protocol 2026-07-28','gix, tree-sitter, owners_suggest','Streamable HTTP theo session, toolsets']]];
+document.getElementById('roadgrid').innerHTML=RD.map(r=>`<div><b>${esc(r[0])}</b><ul>${r[1].map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
+
+const O=['Dùng Bitbucket Cloud, Data Center, hay cả hai? Bản DC nào? (9.4+ mới có /review; 10.2+ mới có bypassMergeQueue)','DC: personal token có merge được PR không? Docs 10.5 nói không, nhưng MCP chính thức của DC lại quảng cáo có merge.','Cloud: write:pullrequest có đủ để approve không? (MatanYemini #119 gặp lỗi 400)','Cloud: content.raw có ẩn comment HTML <!-- --> không? Nếu không, dùng một footer tag ngắn làm marker.','Cloud: thứ tự spec trong /diff/{src}..{dst} và topic=true có cho ra đúng diff như UI PR không?','DC: /rest/search/latest/search có chạy ổn trên instance của bạn không (cần OpenSearch)? Endpoint xóa branch branch-utils có trong 10.5 không?','Cap 48k (khuyên dùng) hay giữ 64 KiB như jenkins-mcp?','Có dùng pending comment trên Cloud không, khi không có endpoint publish công khai?','Tên phát hành: crate bitbucket-mcp có vẻ đã bị dùng. Chỉ phát hành qua GitHub Releases + launcher?','Khi nào rmcp hỗ trợ MRTR phía server đủ ổn định để bỏ cap 2025-11-25?'];
+document.getElementById('openlist').innerHTML=O.map(o=>`<li>${esc(o)}</li>`).join('');
+
+const S=[['Rovo MCP: danh sách tool được hỗ trợ','https://developer.atlassian.com/cloud/rovo-mcp/guides/supported-tools/'],['MCP for Bitbucket DC','https://confluence.atlassian.com/bitbucketserver/mcp-for-bitbucket-dc-1822723926.html'],['Bitbucket Cloud REST intro (auth, phân trang)','https://developer.atlassian.com/cloud/bitbucket/rest/intro/'],['Bitbucket Cloud OpenAPI','https://api.bitbucket.org/swagger.json'],['Giới hạn request API của Cloud','https://support.atlassian.com/bitbucket-cloud/docs/api-request-limits/'],['Ngừng app password, giai đoạn 2','https://www.atlassian.com/blog/bitbucket/bitbucket-cloud-enters-phase-2-of-app-password-deprecation'],['Bitbucket DC 10.5 OpenAPI','https://dac-static.atlassian.com/server/bitbucket/10.5.swagger.v3.json'],['DC HTTP access tokens','https://confluence.atlassian.com/bitbucketserver/http-access-tokens-939515499.html'],['DC rate limiting','https://confluence.atlassian.com/bitbucketserver/improving-instance-stability-with-rate-limiting-976171954.html'],['github/github-mcp-server','https://github.com/github/github-mcp-server'],['GitLab MCP: tool cho merge request','https://docs.gitlab.com/user/model_context_protocol/mcp_server_tools_merge_requests/'],['Anthropic: Writing tools for agents','https://www.anthropic.com/engineering/writing-tools-for-agents'],['Claude Code MCP (giới hạn output, elicitation)','https://code.claude.com/docs/en/mcp'],['MCP 2026-07-28 MRTR','https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr'],['Invariant Labs: GitHub MCP toxic flow','https://invariantlabs.ai/blog/mcp-github-vulnerability'],['The lethal trifecta','https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/'],['GO-2026-5779','https://osv.dev/vulnerability/GO-2026-5779'],['rmcp trên docs.rs','https://docs.rs/crate/rmcp/latest'],['aashari','https://github.com/aashari/mcp-server-atlassian-bitbucket'],['MatanYemini','https://github.com/MatanYemini/bitbucket-mcp'],['garc33','https://github.com/garc33/bitbucket-server-mcp-server']];
+document.getElementById('srclist').innerHTML=S.map(s=>`<li><a href="${esc(s[1])}">${esc(s[0])}</a></li>`).join('');
+
+for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent);b.textContent='Đã copy'}catch(e){b.textContent='Không copy được'}setTimeout(()=>b.textContent='Copy',1600)});
+}
+</script>
+</body>
+</html>
