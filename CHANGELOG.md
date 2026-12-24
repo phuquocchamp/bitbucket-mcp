@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-24)
+
+- TLS trusts the system CA store (or the file in `SSL_CERT_FILE`) instead of a list built into the
+  binary, so the server works behind a proxy with its own CA. `BITBUCKET_CA_BUNDLE` still adds to it.
+
 ## 0.1.0 (2026-12-07)
 
 First version, Bitbucket Data Center only (Cloud is refused at start-up with a clear error).
